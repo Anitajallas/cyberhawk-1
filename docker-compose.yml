@@ -1,0 +1,77 @@
+# Docker Compose Configuration for Cyberhawk Pro
+# This file defines how all our services (Database, Backend, Frontend) work together.
+
+version: '3.8'
+
+services:
+  # 1. The Database Service (PostgreSQL)
+  # Stores all user data, investigation history, and case files.
+  db:
+    image: postgres:16-alpine  # Uses a lightweight version of PostgreSQL 16
+    restart: always            # Automatically restarts if it crashes
+    environment:
+      # These credentials are for the internal database user
+      POSTGRES_USER: ${POSTGRES_USER:-cyberhawk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password}
+      POSTGRES_DB: ${POSTGRES_DB:-cyberhawk_db}
+    volumes:
+      # Persist data so it's not lost when we restart containers
+      - postgres_data:/var/lib/postgresql/data
+      # Run any setup scripts in ./db_scripts when the DB first starts
+      - ./db_scripts:/docker-entrypoint-initdb.d
+    ports:
+      - "127.0.0.1:5432:5432"  # Prepare port 5432 for external access if needed
+    networks:
+      - cyberhawk-net
+
+  # 2. The Backend API Service (Python/FastAPI)
+  # Handles logic, authentication, and talks to n8n.
+  backend:
+    build: 
+      context: ./backend  # Build the image from the ./backend folder
+    container_name: cyberhawk-backend
+    restart: always
+    # Run the app using 'uvicorn', listening on all network interfaces
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend:/app  # Live reload: changes in ./backend folder usually update the running app
+    ports:
+      - "127.0.0.1:8000:8000"  # Expose the API on port 8000
+    environment:
+      # Connection string to talk to the 'db' service defined above
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cyberhawk}:${POSTGRES_PASSWORD:-secure_password}@db:5432/${POSTGRES_DB:-cyberhawk_db}
+      SECRET_KEY: ${SECRET_KEY:-super_secret_key}
+      # URL to send webhooks to our n8n instance (host.docker.internal reaches the host machine)
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-https://pentest-hub.smartcomply.com:5000/webhook/cyberhawk/investigate}
+      N8N_AI_ANALYSIS_WEBHOOK_URL: ${N8N_AI_ANALYSIS_WEBHOOK_URL:-https://pentest-hub.smartcomply.com:5000/webhook/cyberhawk/case-analysis}
+    depends_on:
+      - db  # Wait for the database to start before starting the backend
+    networks:
+      - cyberhawk-net
+
+  # 3. The Frontend Service (React)
+  # The User Interface for the Intelligence Analysts.
+  frontend:
+    build:
+      context: ./frontend  # Build the image from the ./frontend folder
+    container_name: cyberhawk-frontend
+    restart: always
+    ports:
+      - "127.0.0.1:3000:3000"  # Expose the UI on port 3000
+    volumes:
+      - ./frontend:/app             # Sync files for development
+      - /app/node_modules           # Keep node_modules separate in the container
+    environment:
+      # Tell the frontend where to find the backend API
+      - VITE_API_URL=http://localhost:8000
+    networks:
+      - cyberhawk-net
+
+# Define a persistent storage volume for the database
+volumes:
+  postgres_data:
+
+# Define a shared network so containers can talk to each other
+networks:
+  cyberhawk-net:
+    driver: bridge

@@ -1,0 +1,6 @@
+Deployment Success verified at 2026-02-14 13:55:00.
+Containers: ALL UP.
+Frontend: Updated with NPF Branding, Dynamic User Identity, Target Acquisition.
+Backend: Updated with bcrypt fix.
+Routes: /history, /cases, /settings active.
+User: Officer Anita Jallas (decoded from token).
