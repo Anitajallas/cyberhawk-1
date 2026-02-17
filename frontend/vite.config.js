@@ -13,5 +13,9 @@ export default defineConfig({
   server: {
     host: true, // Needed for Docker to expose port
     port: 3000,
+  },
+  build: {
+    sourcemap: false,
+    outDir: 'dist',
   }
 })

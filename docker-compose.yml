@@ -25,45 +25,36 @@ services:
       - cyberhawk-net
 
   # 2. The Backend API Service (Python/FastAPI)
-  # Handles logic, authentication, and talks to n8n.
   backend:
     build: 
-      context: ./backend  # Build the image from the ./backend folder
+      context: ./backend
     container_name: cyberhawk-backend
     restart: always
-    # Run the app using 'uvicorn', listening on all network interfaces
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    # Production command: no --reload
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
     volumes:
-      - ./backend:/app  # Live reload: changes in ./backend folder usually update the running app
+      - ./backend:/app
     ports:
-      - "127.0.0.1:8000:8000"  # Expose the API on port 8000
+      - "127.0.0.1:8000:8000"
     environment:
-      # Connection string to talk to the 'db' service defined above
       DATABASE_URL: postgresql://${POSTGRES_USER:-cyberhawk}:${POSTGRES_PASSWORD:-secure_password}@db:5432/${POSTGRES_DB:-cyberhawk_db}
-      SECRET_KEY: ${SECRET_KEY:-super_secret_key}
-      # URL to send webhooks to our n8n instance (host.docker.internal reaches the host machine)
+      SECRET_KEY: ${SECRET_KEY:-06f52508f51073a9466345a1a00198d2f76a9b1bf423e400e3d53ff812bdd}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-https://pentest-hub.smartcomply.com:5000/webhook/cyberhawk/investigate}
       N8N_AI_ANALYSIS_WEBHOOK_URL: ${N8N_AI_ANALYSIS_WEBHOOK_URL:-https://pentest-hub.smartcomply.com:5000/webhook/cyberhawk/case-analysis}
     depends_on:
-      - db  # Wait for the database to start before starting the backend
+      - db
     networks:
       - cyberhawk-net
 
-  # 3. The Frontend Service (React)
-  # The User Interface for the Intelligence Analysts.
+  # 3. The Frontend Service (Nginx)
   frontend:
     build:
-      context: ./frontend  # Build the image from the ./frontend folder
+      context: ./frontend
     container_name: cyberhawk-frontend
     restart: always
     ports:
-      - "127.0.0.1:3000:3000"  # Expose the UI on port 3000
-    volumes:
-      - ./frontend:/app             # Sync files for development
-      - /app/node_modules           # Keep node_modules separate in the container
-    environment:
-      # Tell the frontend where to find the backend API
-      - VITE_API_URL=http://localhost:8000
+      - "80:80"  # Expose production UI on standard HTTP port
+    # Removed volumes for production since code is baked into the image
     networks:
       - cyberhawk-net
 
