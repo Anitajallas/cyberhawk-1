@@ -53,7 +53,7 @@ services:
     container_name: cyberhawk-frontend
     restart: always
     ports:
-      - "80:80"  # Expose production UI on standard HTTP port
+      - "80:80"  # Mapping host 80 to container 80 per user request
     # Removed volumes for production since code is baked into the image
     networks:
       - cyberhawk-net
